@@ -1317,29 +1317,43 @@ export async function editProfile(req, res) {
 export async function getCategories(req, res) {
     try {
         const reportedAssetIds = await getReportedAssetIds(req.user.id);
-        const categories = await prisma.category.findMany();
-
-        await Promise.all(categories.map(async (category) => {
-            if (category.categoryImage) {
-                category.categoryImage = `${baseurl}/images/${category.categoryImage}`
-            }
-            const categoryFilterQuery = {
-                ...(reportedAssetIds.length > 0 && { id: { notIn: reportedAssetIds } }),
-                categoryId: category.id,
-                userId: {
-                    not: req.user.id
+        const [categories, categoryCounts] = await Promise.all([
+            prisma.category.findMany({
+                orderBy: {
+                    id: 'desc'
                 }
-            };
-            category.count = await prisma.asset.count({
-                where: categoryFilterQuery
+            }),
+            prisma.asset.groupBy({
+                by: ['categoryId'],
+                where: {
+                    ...(reportedAssetIds.length > 0 && { id: { notIn: reportedAssetIds } }),
+                    userId: {
+                        not: req.user.id
+                    },
+                    blockStatus: 1,
+                    isVisible: true
+                },
+                _count: {
+                    _all: true
+                }
             })
-        }))
+        ]);
+
+        const categoryCountMap = new Map(
+            categoryCounts.map((item) => [item.categoryId, item._count._all])
+        );
+
+        const formattedCategories = categories.map((category) => ({
+            ...category,
+            categoryImage: category.categoryImage ? `${baseurl}/images/${category.categoryImage}` : null,
+            count: categoryCountMap.get(category.id) || 0
+        }));
 
         return res.status(200).json({
             status: 200,
             message: 'Categories',
             success: true,
-            categories
+            categories: formattedCategories
         })
 
 
@@ -2445,10 +2459,9 @@ export async function homePage(req, res) {
     try {
         const { search } = req.query
         const categories = await prisma.category.findMany({
-            // include:{
-            //     Asset:true
-            // },
-            take: 3
+            orderBy: {
+                id: 'desc'
+            }
         });
         const reportedAssetIds = await getReportedAssetIds(req.user.id);
 
@@ -2741,6 +2754,15 @@ export async function publicHomePage(req, res) {
         });
     } catch (error) {
         console.log(error);
+
+        if (error.message?.includes('Inconsistent query result')) {
+            return res.status(200).json({
+                status: 200,
+                message: 'Data not found',
+                success: false,
+            });
+        }
+
         return res.status(500).json({
             status: 500,
             message: 'Internal Server Error',
@@ -2878,6 +2900,15 @@ export async function publicAssetDetails(req, res) {
         });
     } catch (error) {
         console.log(error);
+
+        if (error.message?.includes('Inconsistent query result')) {
+            return res.status(200).json({
+                status: 200,
+                message: 'Data not found',
+                success: false,
+            });
+        }
+
         return res.status(500).json({
             status: 500,
             message: 'Internal Server Error',

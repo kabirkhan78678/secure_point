@@ -1485,9 +1485,7 @@ export async function getSingleAsset(req, res) {
       },
       include: {
         AssetImages: true,
-        user: true,
-        category: true,
-        subCategory: true
+        user: true
       }
     });
     if (!asset) {
@@ -1503,6 +1501,26 @@ export async function getSingleAsset(req, res) {
 
     if (asset.user.avatar_url) {
       asset.user.avatar_url = `${baseurl}/images/${asset.user.avatar_url}`
+    }
+
+    const [category, subCategory] = await Promise.all([
+      prisma.category.findUnique({
+        where: {
+          id: asset.categoryId
+        }
+      }),
+      prisma.subCategory.findUnique({
+        where: {
+          id: asset.subCategoryId
+        }
+      })
+    ]);
+
+    asset.category = category;
+    asset.subCategory = subCategory;
+
+    if (asset.category?.categoryImage) {
+      asset.category.categoryImage = `${baseurl}/images/${asset.category.categoryImage}`
     }
 
     return res.status(200).json({

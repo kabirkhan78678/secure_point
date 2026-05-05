@@ -1,8 +1,6 @@
 import express from "express";
 import { Server } from "socket.io";
-import { createServer } from 'https'
-// import { createServer } from 'http'
-import fs from 'fs'
+import { createServer } from 'http'
 // import { initializeSocketIO } from "./utils/socket.js";
 import cors from 'cors'
 import { userRouter } from "./routes/userRouter.js";
@@ -21,19 +19,7 @@ import { adminNotificationRouter } from "./routes/adminnotification.js";
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const app = express();
 
-// const sslOptions = {
-//   ca: fs.readFileSync("/var/www/html/ssl/ca_bundle.crt"),
-//   key: fs.readFileSync("/var/www/html/ssl/private.key"),
-//   cert: fs.readFileSync("/var/www/html/ssl/certificate.crt"),
-// };
-
-const sslOptions = {
-  key: fs.readFileSync("/etc/letsencrypt/live/securpoint.app/privkey.pem"),
-  cert: fs.readFileSync("/etc/letsencrypt/live/securpoint.app/fullchain.pem"),
-};
-
-const httpServer = createServer(sslOptions, app);
-// const httpServer = createServer(app);
+const httpServer = createServer(app);
 
 
 
@@ -183,8 +169,8 @@ app.get("/test", (req, res) => {
 // cron.schedule('*/1 * * * *', notifyExpiringPlans);
 
 initializeSocketIO(io);
-httpServer.listen(4000, () => {
-  console.log("Node app is running on port 4000");
+httpServer.listen(7000, () => {
+  console.log("Node app is running on port 7000");
 })
 
 
